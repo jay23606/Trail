@@ -65,12 +65,23 @@ it('locks the edit inputs while a draft is saving and saves the next draft again
     expect(field('review-text').value).toBe('回款放缓');
     expect(field('review-reason').value).toBe('第一版');
     expect(field('review-text').disabled).toBe(false);
+    expect(field('review-reason').disabled).toBe(false);
+    expect(field('review-status').textContent).toBe('已保存');
+    await setValue('review-text', '回款恢复');
+    expect(container.querySelector('[data-testid="review-status"]')).toBeNull();
     await setValue('review-reason', '补充核对');
     await click('review-draft');
     const next = calls.at(-1) as Extract<ReviewCommand, { choices: ReviewChoice[] }>;
     expect(next.action).toBe('draft');
     expect(next.revision).toBe('r2');
-    expect(next.choices[0]).toMatchObject({ key: 'cash', choice: 'edit', text: '回款放缓', reason: '补充核对' });
+    expect(next.choices[0]).toMatchObject({ key: 'cash', choice: 'edit', text: '回款恢复', reason: '补充核对' });
+    await act(async () => pending[1]({ ok: false, error: { code: 'REVIEW_CONFLICT' } }));
+    expect(field('review-status').textContent).toContain('版本或草稿已变化');
+    expect(field('review-text').value).toBe('回款恢复');
+    expect(field('review-reason').value).toBe('补充核对');
+    expect(field('review-text').disabled).toBe(false);
+    expect(field('review-reason').disabled).toBe(false);
+    expect(calls.map(c => c.action)).toEqual(['read', 'draft', 'draft']);
   } finally {
     await act(async () => root.unmount());
     container.remove();
